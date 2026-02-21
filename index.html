@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Professional E-Commerce</title>
+
+    <style>
+      body {
+        margin: 0;
+        font-family: Segoe UI;
+        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        color: #333;
+      }
+
+      header {
+        background: #111;
+        color: white;
+        padding: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .container {
+        padding: 30px;
+      }
+
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        margin-bottom: 20px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 12px;
+        margin: 8px 0;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+      }
+
+      button {
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        margin-top: 5px;
+      }
+
+      .primary {
+        background: #2c5364;
+        color: white;
+      }
+
+      .secondary {
+        background: #eee;
+      }
+
+      .product {
+        width: 200px;
+        display: inline-block;
+        margin: 15px;
+        vertical-align: top;
+      }
+
+      .badge {
+        background: green;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 8px;
+      }
+
+      #loader {
+        color: #2c5364;
+        font-weight: bold;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div>🛒 ProStore</div>
+      <div id="navArea"></div>
+    </header>
+
+    <div class="container">
+      <!-- AUTH -->
+      <div id="authSection" class="card">
+        <h2>Login / Register</h2>
+        <input type="text" id="email" placeholder="Email" />
+        <input type="password" id="password" placeholder="Password" />
+        <button class="secondary" onclick="togglePassword()">
+          👁 Show / Hide
+        </button>
+        <button class="primary" onclick="login()">Login</button>
+        <button class="secondary" onclick="register()">Register</button>
+        <button class="secondary" onclick="forgotPassword()">
+          Forgot Password
+        </button>
+      </div>
+
+      <!-- SHOP -->
+      <div id="shopSection" class="hidden">
+        <h2>Products</h2>
+        <div id="products"></div>
+      </div>
+
+      <!-- PAYMENT -->
+      <div id="paymentSection" class="hidden card">
+        <h2>Secure Banking Payment</h2>
+
+        <select id="bankName">
+          <option value="">Select Bank</option>
+          <option>State Bank</option>
+          <option>HDFC Bank</option>
+          <option>ICICI Bank</option>
+          <option>Axis Bank</option>
+        </select>
+
+        <input type="text" id="cardName" placeholder="Card Holder Name" />
+        <input
+          type="text"
+          id="cardNumber"
+          placeholder="Card Number (XXXX XXXX XXXX XXXX)"
+          maxlength="19"
+        />
+        <input type="text" id="expiry" placeholder="MM/YY" maxlength="5" />
+        <input type="password" id="cvv" placeholder="CVV" maxlength="3" />
+
+        <p>Total Amount: ₹<span id="paymentTotal"></span></p>
+
+        <button class="primary" onclick="completePayment()">
+          Pay Securely
+        </button>
+
+        <div id="loader" class="hidden">Processing Secure Payment...</div>
+      </div>
+
+      <!-- ORDER TRACKING -->
+      <div id="trackingSection" class="hidden">
+        <h2>My Orders</h2>
+        <div id="orderList"></div>
+      </div>
+
+      <!-- ADMIN DASHBOARD -->
+      <div id="adminSection" class="hidden">
+        <h2>Admin Dashboard</h2>
+        <div class="card">Total Users: <span id="totalUsers"></span></div>
+        <div class="card">Total Orders: <span id="totalOrders"></span></div>
+        <div class="card">Total Revenue: ₹<span id="totalRevenue"></span></div>
+      </div>
+    </div>
+
+    <script>
+      /* PRODUCTS */
+      const products = [
+        { id: 1, name: "Shoes", price: 2000 },
+        { id: 2, name: "Watch", price: 3500 },
+        { id: 3, name: "Headphones", price: 2500 },
+        { id: 4, name: "Laptop", price: 45000 },
+      ];
+
+      /* STORAGE */
+      let users = JSON.parse(localStorage.getItem("users")) || [];
+      let orders = JSON.parse(localStorage.getItem("orders")) || [];
+      let currentUser = null;
+      let cart = [];
+
+      /* ENCRYPT */
+      async function encryptPassword(password) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(password);
+        const hash = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(hash))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      /* EMAIL VALIDATION */
+      function validateEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      }
+
+      /* TOGGLE PASSWORD */
+      function togglePassword() {
+        const p = document.getElementById("password");
+        p.type = p.type === "password" ? "text" : "password";
+      }
+
+      /* REGISTER */
+      async function register() {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        if (!validateEmail(email)) return alert("Invalid Email");
+        if (password.length < 6) return alert("Minimum 6 characters");
+
+        if (users.find((u) => u.email === email))
+          return alert("User already exists");
+
+        const encrypted = await encryptPassword(password);
+        users.push({ email, password: encrypted });
+        localStorage.setItem("users", JSON.stringify(users));
+        alert("Registration Successful");
+      }
+
+      /* LOGIN */
+      async function login() {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        if (email === "admin" && password === "admin123") {
+          currentUser = "admin";
+          showAdmin();
+          return;
+        }
+
+        const encrypted = await encryptPassword(password);
+        const user = users.find(
+          (u) => u.email === email && u.password === encrypted
+        );
+
+        if (user) {
+          currentUser = email;
+          showShop();
+        } else alert("Invalid Credentials");
+      }
+
+      /* FORGOT PASSWORD */
+      async function forgotPassword() {
+        const email = prompt("Enter registered email:");
+        const user = users.find((u) => u.email === email);
+        if (!user) return alert("Email not found");
+
+        const newPass = prompt("Enter new password (min 6 chars):");
+        if (newPass.length < 6) return alert("Too short");
+
+        user.password = await encryptPassword(newPass);
+        localStorage.setItem("users", JSON.stringify(users));
+        alert("Password Reset Successful");
+      }
+
+      /* SHOP */
+      function showShop() {
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("shopSection").classList.remove("hidden");
+
+        document.getElementById("navArea").innerHTML = `Welcome ${currentUser}
+<button onclick="openTracking()">Orders</button>
+<button onclick="logout()">Logout</button>`;
+
+        loadProducts();
+      }
+
+      function loadProducts() {
+        const container = document.getElementById("products");
+        container.innerHTML = "";
+        products.forEach((p) => {
+          container.innerHTML += `
+<div class="card product">
+<h4>${p.name}</h4>
+<p>₹${p.price}</p>
+<button class="primary" onclick="buyNow(${p.id})">Buy Now</button>
+</div>`;
+        });
+      }
+
+      function buyNow(id) {
+        const product = products.find((p) => p.id === id);
+        cart = [product];
+        document.getElementById("paymentTotal").innerText = product.price;
+        document.getElementById("shopSection").classList.add("hidden");
+        document.getElementById("paymentSection").classList.remove("hidden");
+      }
+
+      /* CARD FORMAT */
+      document.addEventListener("DOMContentLoaded", () => {
+        const card = document.getElementById("cardNumber");
+        const expiry = document.getElementById("expiry");
+
+        card.addEventListener("input", () => {
+          let value = card.value.replace(/\D/g, "").substring(0, 16);
+          value = value.replace(/(.{4})/g, "$1 ").trim();
+          card.value = value;
+        });
+
+        expiry.addEventListener("input", () => {
+          let value = expiry.value.replace(/\D/g, "").substring(0, 4);
+          if (value.length >= 3)
+            value = value.substring(0, 2) + "/" + value.substring(2);
+          expiry.value = value;
+        });
+      });
+
+      /* VALIDATE PAYMENT */
+      function validatePayment() {
+        const bank = document.getElementById("bankName").value;
+        const name = document.getElementById("cardName").value.trim();
+        const number = document
+          .getElementById("cardNumber")
+          .value.replace(/\s/g, "");
+        const expiry = document.getElementById("expiry").value;
+        const cvv = document.getElementById("cvv").value;
+
+        if (bank === "") return alert("Select Bank");
+        if (name === "") return alert("Enter Card Holder Name");
+        if (number.length !== 16) return alert("Invalid Card Number");
+        if (!/^\d{2}\/\d{2}$/.test(expiry)) return alert("Invalid Expiry");
+        if (cvv.length !== 3) return alert("Invalid CVV");
+
+        return true;
+      }
+
+      /* COMPLETE PAYMENT */
+      function completePayment() {
+        if (!validatePayment()) return;
+
+        document.getElementById("loader").classList.remove("hidden");
+
+        setTimeout(() => {
+          const order = {
+            id: Date.now(),
+            user: currentUser,
+            amount: cart[0].price,
+            status: "Paid",
+            paymentType: "Bank Card",
+          };
+
+          orders.push(order);
+          localStorage.setItem("orders", JSON.stringify(orders));
+
+          document.getElementById("loader").classList.add("hidden");
+          alert("Payment Successful!");
+
+          document.getElementById("paymentSection").classList.add("hidden");
+          showShop();
+        }, 2000);
+      }
+
+      /* ORDER TRACKING */
+      function openTracking() {
+        document.getElementById("trackingSection").classList.remove("hidden");
+        const list = document.getElementById("orderList");
+        list.innerHTML = "";
+
+        const myOrders = orders.filter((o) => o.user === currentUser);
+
+        myOrders.forEach((o) => {
+          list.innerHTML += `
+<div class="card">
+Order ID: ${o.id}<br>
+Amount: ₹${o.amount}<br>
+Status: <span class="badge">${o.status}</span>
+</div>`;
+        });
+      }
+
+      /* ADMIN */
+      function showAdmin() {
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("adminSection").classList.remove("hidden");
+
+        document.getElementById(
+          "navArea"
+        ).innerHTML = `Admin Panel <button onclick="logout()">Logout</button>`;
+
+        document.getElementById("totalUsers").innerText = users.length;
+        document.getElementById("totalOrders").innerText = orders.length;
+
+        const revenue = orders.reduce((sum, o) => sum + o.amount, 0);
+        document.getElementById("totalRevenue").innerText = revenue;
+      }
+
+      /* LOGOUT */
+      function logout() {
+        location.reload();
+      }
+    </script>
+  </body>
+</html>
